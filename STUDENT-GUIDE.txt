@@ -1,0 +1,80 @@
+AFTERIMAGE
+Advanced Nmap Lab | Operator walkthrough
+
+BEFORE OPENING THE BENCH
+You should be able to read a port/protocol pair, interpret a TCP opening
+exchange and explain why an unanswered UDP message can be ambiguous.
+The evidence here includes fictional Nmap excerpts, packet records and
+owner notes. All experiments use the supplied local data.
+
+START
+1. Open index.html or the link from your instructor.
+2. Choose Open the comparator. On your next visit use Resume investigation.
+3. Read the case question and the small briefing on the right.
+4. Open a numbered source in Evidence drawer. Read the header as well as
+   the result. Source IDs will be used for citations later.
+5. On a phone the instrument and evidence are above the answer controls.
+   Scroll down to answer and back up to inspect a frame.
+
+READ THE COMPARATOR
+A is the fixed reference, shown in violet. B is the candidate, shown in
+orange. The four frame labels are aligned fields in the same order on both
+tapes. The theatre compresses the evidence for comparison. Report actual
+times, sizes, counts and states using the text fields in the originals.
+Route traces the fields along each channel. Overlay draws a visual pattern
+for each value. Compare the printed values for the actual measurement.
+Filmstrip places all eight values on one screen, with A above B.
+
+Expand bench gives the replay the width of the workspace. Compact bench restores the usual layout.
+Freeze holds the displayed frame. Step advances one frame and holds it.
+A frame label jumps directly to that frame. Play resumes the loop.
+The speed button cycles through playback speeds. Pause motion at the top
+stops both the instruments and the decorative motion. With motion paused,
+Step replay moves the illustration forward manually.
+
+YOUR FIRST REEL, CLICK BY CLICK
+1. Read The vanishing port. The reference X1 is already on channel A.
+2. Open X1 in Evidence drawer. Find the observer, the address and the port
+   set. Open the later exports. Look for the one that lets you compare
+   those same ports from the same desk.
+3. Click a candidate tile to load it on B. Try the short export first and
+   look at the SSH field. Ask whether that export measured SSH at all.
+4. Load your final candidate and click Lock comparison. Retry with the
+   same observer and same coverage if the brief points to a mismatch.
+5. Click Continue. In Filmstrip, compare the first column, then the next.
+   Locate the first field whose text differs between A and B. Click its
+   frame label. Click Mark displayed frame, then Check marked frame.
+6. Continue to the experiment. Click a setting to change the model.
+   Inspect its readout, then click Record this trial. Choose the second
+   setting requested in the brief and record it. Click Verify trials.
+   Changing the setting previews a trial; recording adds it to the casebook.
+7. For Measure, read the question and return to the originals. Enter the
+   short answer only. Click Check measurement.
+8. For Cite sources, select the two IDs which directly answer the claim.
+   Click a selected ID again if you need to replace it. Click Check citations.
+9. For File finding, choose one conclusion AND one next action. Click Sign
+   case file, read the explanation, then choose Open next reel.
+10. Bench hint is available at every stage. Previous task revisits signed
+    work. Case library lets you jump to an unlocked reel.
+
+A QUESTION TO TAKE INTO EACH CASE
+01 The vanishing port: Was the port tested in both files?
+02 The oversized answer: Which transport failed after the truncated reply?
+03 One address, two desks: Which lease held the translated port at that time?
+04 The wrong certificate: Did the client supply the intended TLS name?
+05 Identical version labels: What does the signed package record add?
+06 The silent return path: Between which two observation points is the gap?
+07 A misleading improvement: Did both success rates use comparable samples?
+08 The invisible rows: Which XML elements contributed to the real count?
+09 A label with no witness: Where did the service name and confidence come from?
+10 The split forecast: What did the page actually contain on each IP path?
+
+FINAL DISPATCH
+In the last case, write a handover for delivery operations. Give one observed
+result, one thing you still cannot establish, and the check that would show
+recovery. The browser checks the structured work and the minimum note length.
+Your instructor assesses the reasoning. After signing, click Open certificate,
+enter your name, and download your certificate and TXT casebook.
+
+Keep the same browser profile and site address to resume work. If your
+browser prevents local saving, keep the tab open and export at completion.

@@ -1,0 +1,182 @@
+"use strict";
+// The comparator plays recorded milestones, not wall-clock packet timing.
+// Labels in a column use the same units on both channels.
+function tape(id,title,setup,frames,raw){return {id,title,setup,frames:frames.split(" | "),raw};}
+const cases=[
+{
+ title:"The vanishing port",tag:"XML coverage",mark:"01",color:"#bbabff",
+ brief:"An inventory dashboard says SSH disappeared overnight. Recover the comparison that can actually establish a change in state.",
+ teach:"A missing row can mean a port was outside the requested set. In Nmap XML, scaninfo describes coverage. Match address, transport, port set and observer before comparing the port elements.",
+ task:"Find the later capture with the same observer, address and TCP port set as the baseline.",
+ columns:["Scope","HTTP / 80","SSH / 22","HTTPS / 443"],icons:["scope","server","gate","server"],
+ a:tape("X1","Baseline XML","North desk · 08:00 · relay-4","22,80,443/tcp | open | open | open",'<scaninfo protocol="tcp" services="22,80,443" />\n<address addr="192.0.2.14" addrtype="ipv4" />\n22/tcp open (syn-ack)\n80/tcp open (syn-ack)\n443/tcp open (syn-ack)'),
+ b:[
+ tape("X2","Short export","North desk · 09:00 · relay-4","80,443/tcp | open | untested | open",'<scaninfo protocol="tcp" services="80,443" />\n192.0.2.14 · rows for 80 and 443 only'),
+ tape("X3","Full export","North desk · 09:00 · relay-4","22,80,443/tcp | open | closed | open",'<scaninfo protocol="tcp" services="22,80,443" />\n192.0.2.14 · 22/tcp closed (reset)\n80/tcp open (syn-ack)\n443/tcp open (syn-ack)'),
+ tape("X4","Remote export","Guest desk · 09:00 · relay-4","22,80,443/tcp | filtered | filtered | open","192.0.2.14 · source=Guest · all three ports checked")],use:1,
+ extra:[["X5","Change record","08:45 UTC · relay-4 owner stopped the SSH listener. Web services remained available."],["X6","Dashboard note","The widget replaced missing rows with a grey badge. Its badge stores no probe reason."]],
+ measure:["How many tested TCP ports do the two full exports share?","3","Count the same port numbers in both scope fields."],
+ cite:["Which two sources establish the later reset and the owner’s matching action?",["X3","X5"]],
+ findings:["SSH was removed from every machine.","North desk observed a closed SSH port after the owner stopped the listener.","The grey dashboard badge proves a reset."],f:1,
+ next:["Compare equivalent stored port sets on future imports.","Flag every omitted row as closed.","Remove the baseline file."],n:0,
+ why:"X3 measured a reset on 22. X5 explains a matching local change. X2 did not test that port."
+},
+{
+ title:"The oversized answer",tag:"DNS transport",mark:"02",color:"#a9ebcd",
+ brief:"Small weather lookups work from the relay cabin. Larger lookups fail. Compare the complete DNS exchange across two paths.",
+ teach:"A DNS reply with TC=1 says the answer was truncated. A client can retry over TCP on the same port. An open UDP service alone cannot establish that the TCP retry can complete.",
+ task:"Hold the query, resolver, time and response size constant. Change only the observer from Staff to Cabin.",
+ columns:["UDP query","DNS reply","TCP retry","Final answer"],icons:["dns","file","gate","file"],
+ a:tape("D1","Staff capture","Staff · 10:05 · chart TXT · resolver .53","UDP/53 | TC=1 | accepted | complete","192.0.2.53 · 53/udp open domain\nchart TXT · reply TC=1\nTCP/53 connected · full answer 2140 bytes"),
+ b:[tape("D2","Cabin small query","Cabin · 10:05 · chart A · resolver .53","UDP/53 | TC=0 | unused | complete","A record reply · 96 bytes · no TCP retry"),
+ tape("D3","Old cabin trace","Cabin · 08:05 · chart TXT · resolver .60","UDP/53 | TC=1 | accepted | complete","Alternate resolver 192.0.2.60 · full reply"),
+ tape("D4","Cabin full query","Cabin · 10:05 · chart TXT · resolver .53","UDP/53 | TC=1 | timeout | incomplete","192.0.2.53 · 53/udp open domain\nchart TXT · TC=1 · TCP SYN at 10:05:02\nNo SYN/ACK received. Client gave up at 10:05:07.")],use:2,
+ extra:[["D5","Boundary log","10:05:02 · cabin → 192.0.2.53 · TCP destination port 53 · policy deny"],["D6","Resolver inventory","Resolver .53 serves both weather sites. Inventory lists the DNS package."]],
+ measure:["How many seconds elapsed from the TCP SYN until the cabin client gave up?","5","Subtract the times in the cabin full-query trace."],
+ cite:["Pin the sources that connect the failed retry to an observed policy decision.",["D4","D5"]],
+ findings:["The resolver is offline.","DNS always uses UDP only.","UDP worked. The cabin’s TCP fallback met a matching deny."],f:2,
+ next:["Replace every resolver.","Ask the boundary owner to verify intended TCP/53 access and retest the large query.","Close the ticket after repeating only the small lookup."],n:1,
+ why:"Both clients received the truncated UDP reply. Their first different outcome was the TCP retry. The boundary record corroborates the cabin failure."
+},
+{
+ title:"One address, two desks",tag:"NAT attribution",mark:"03",color:"#ffbb8e",
+ brief:"Two desks share a translated address. A server recorded an accepted connection. Work out which inside flow it belonged to.",
+ teach:"Network address translation can rewrite the source IP and source port. Join the time, transport, remote endpoint and translated port to the NAT log. A shared public address is only one part of that match.",
+ task:"Choose the outside capture corresponding to the reference flow. Consult the translation ledger before pairing.",
+ columns:["Time window","Destination","Source socket","TCP reply"],icons:["clock","server","switch","packet"],
+ a:tape("N1","Inside tap","West desk · inside boundary","11:02:01 | .18:443/tcp | .7:51000 | SYN/ACK","11:02:01 UTC · TCP 10.8.0.7:51000 → 192.0.2.18:443\nSYN then SYN/ACK · West desk lease 10.8.0.7"),
+ b:[tape("N2","Outside tap 17","Outside boundary · 11:02:01","11:02:01 | .18:443/tcp | .9:62017 | SYN/ACK","11:02:01 UTC · TCP 198.51.100.9:62017 → 192.0.2.18:443\nSYN/ACK returned to port 62017"),
+ tape("N3","Outside tap 18","Outside boundary · 11:02:01","11:02:01 | .18:443/tcp | .9:62018 | SYN/ACK","11:02:01 UTC · TCP 198.51.100.9:62018 → 192.0.2.18:443"),
+ tape("N4","Later use","Outside boundary · 11:09:00","11:09:00 | .18:443/tcp | .9:62017 | SYN/ACK","11:09:00 UTC · port 62017 allocated again after the first lease ended.")],use:0,
+ extra:[["N5","Translation ledger","All entries TCP to 192.0.2.18:443 via 198.51.100.9\n11:02:00–11:03:00   10.8.0.7:51000 → 62017\n11:02:00–11:04:00   10.8.0.8:51000 → 62018\n11:08:00–11:10:00   10.8.0.8:51901 → 62017"],["N6","Server overview","Two accepted TCP sessions from 198.51.100.9 during the morning. No individual identity field."]],
+ measure:["Which translated source port belonged to West desk at 11:02:01?","62017","Use the inside address, inside port and lease window."],
+ cite:["Which items link the inside source to its mapping and verify the translated packet outside?",["N5","N2"]],
+ findings:["The 11:02:01 flow with translated port 62017 maps to West desk.","Every flow from .9 was West desk.","The logs identify the person at the keyboard."],f:0,
+ next:["Attribute later traffic using the IP alone.","Keep the tuple and lease window alongside the source evidence.","Treat the translated port as a permanent identifier."],n:1,
+ why:"The NAT ledger resolves the competing sockets. The source socket changes across the boundary even though these captures describe the same flow."
+},
+{
+ title:"The wrong certificate",tag:"TLS virtual hosting",mark:"04",color:"#a6d8ff",
+ brief:"A service check saw an unexpected certificate on an open port. Test whether the name supplied by the TLS client explains it.",
+ teach:"Several sites can share one IP and port. The TLS Server Name Indication (SNI) field tells a server which name the client requested. Record the name along with the address and certificate.",
+ task:"Pair two simultaneous captures of the same IP and port from Survey. Vary only the TLS server name field.",
+ columns:["TCP / 443","Server name","Certificate","Name check"],icons:["packet","file","cert","gate"],
+ a:tape("T1","Address-only check","Survey · 12:10 · 192.0.2.44:443","accepted | omitted | default.ridge | mismatch","TCP connect succeeded. ClientHello carried no SNI.\nCertificate name: default.ridge.example\nRequested validation name: maps.ridge.example · mismatch"),
+ b:[tape("T2","Named alternate","Survey · 12:10 · 192.0.2.45:443","accepted | maps.ridge | maps.ridge | match","Alternate node .45 returned the maps certificate."),
+ tape("T3","Named original","Survey · 12:10 · 192.0.2.44:443","accepted | maps.ridge | maps.ridge | match","TCP connect succeeded. SNI=maps.ridge.example\nCertificate name: maps.ridge.example\nName check matched. Certificate serial 31A7."),
+ tape("T4","Other port","Survey · 12:10 · 192.0.2.44:8443","accepted | maps.ridge | maps.ridge | match","Separate service on port 8443; certificate serial 44B9.")],use:1,
+ extra:[["T5","Site binding","Node .44 · 443/tcp · default binding=default.ridge.example\nSNI maps.ridge.example → maps site, cert serial 31A7"],["T6","Asset label","The asset register labels 192.0.2.44 as a web gateway."]],
+ measure:["Enter the certificate serial shared by the named original capture and the site binding.","31A7","Use the named result for .44, port 443."],
+ cite:["Which pair verifies the intended named certificate and its configured binding?",["T3","T5"]],
+ findings:["Port 443 closed during the test.","Every browser sees the default certificate.","The same listener returned different certificates for the two client name settings."],f:2,
+ next:["Retest using the application’s actual host name and normal certificate validation.","Declare a failed renewal solely from the address-only check.","Replace the IP address in the report with an unrelated node."],n:0,
+ why:"Both TCP connections worked. The name sent in ClientHello is the earliest changed field and the binding matches the returned serial."
+},
+{
+ title:"Identical version labels",tag:"Service provenance",mark:"05",color:"#ffd38c",
+ brief:"Two appliance nodes return the same Nmap version string. The maintenance owner believes only one has received the approved package revision.",
+ teach:"A service reply may expose a product label. Distribution or vendor revision numbers can add detail the public label omits. Use a verified inventory snapshot tied to the individual asset before comparing an installed revision with an advisory.",
+ task:"Compare the two active nodes in cluster R at 13:00. Keep the service, inventory source and timestamp comparable.",
+ columns:["Port state","Service label","Package rev.","Policy rev."],icons:["server","file","chip","cert"],
+ a:tape("V1","Cluster R / node A","13:00 · signed inventory · cluster R","open | AtlasWeb 4.2 | r7 | r7 required","443/tcp open https AtlasWeb 4.2\nAsset A · signed package inventory: atlasweb-4.2-r7"),
+ b:[tape("V2","Cluster Q / node B","13:00 · signed inventory · cluster Q","open | AtlasWeb 4.2 | r4 | r6 required","Different owner and approval baseline."),
+ tape("V3","Historical R / node B","09:00 · signed inventory · cluster R","open | AtlasWeb 4.2 | r3 | r7 required","Historical entry; later maintenance is possible."),
+ tape("V4","Cluster R / node B","13:00 · signed inventory · cluster R","open | AtlasWeb 4.2 | r5 | r7 required","443/tcp open https AtlasWeb 4.2\nAsset B · signed package inventory: atlasweb-4.2-r5")],use:2,
+ extra:[["V5","Approved baseline","Fictional maintenance notice R-17: cluster R must run AtlasWeb 4.2 vendor revision r7. Owner: platform maintenance."],["V6","Banner archive","Both nodes replied with the public label AtlasWeb 4.2. The label contains no vendor revision."]],
+ measure:["Which installed revision on node B differs from the approved baseline?","r5","Look at node B’s current signed inventory."],
+ cite:["Pin the installed revision on node B and the applicable approval requirement.",["V4","V5"]],
+ findings:["Both nodes match policy because their labels match.","Node B is below the approved revision; its public label alone cannot establish patch status.","Node B has suffered a confirmed compromise."],f:1,
+ next:["Ask the owner to reconcile node B’s signed inventory with R-17.","Assume the public label gives the complete build.","Replace the signed inventory with a service guess."],n:0,
+ why:"The public service observations match. The signed package revisions diverge, and the fictional maintenance notice supplies the comparison baseline."
+},
+{
+ title:"The silent return path",tag:"Paired network taps",mark:"06",color:"#95e7cf",
+ brief:"A client-side TCP check timed out. Decide how far the evidence lets you locate the fault using two synchronized observation points.",
+ teach:"A tap records traffic visible at one location. A server-side capture can show a reply leaving even if a client-side capture never sees it. That bounds a return-path problem without identifying the exact missing hop.",
+ task:"Find the server-side trace for the client’s trial. Match time, port and source socket.",
+ columns:["Trial","SYN","SYN/ACK","Final ACK"],icons:["clock","packet","packet","gate"],
+ a:tape("R1","Client tap","14:10 · .21:51340 to .31:443","trial 51 | observed | absent | absent","trial 51 · client 192.0.2.21:51340 → 192.0.2.31:443\nThree attempts: SYN at +0s, +1s, +3s. No SYN/ACK observed."),
+ b:[tape("R2","Server tap / 51","14:10 · source .21:51340","trial 51 | observed | observed | absent","trial 51 · .31:443 received all three SYNs from .21:51340.\nThree SYN/ACK packets departed. No final ACK returned."),
+ tape("R3","Server tap / 52","14:10 · source .21:51341","trial 52 | observed | observed | observed","Other client socket, connection completed."),
+ tape("R4","Server tap / 89","14:35 · source .21:51340","trial 89 | observed | observed | observed","New trial after a routing change. Source port reused.")],use:0,
+ extra:[["R5","Sensor health","Both taps captured both directions during trial 51. Drop counters were zero and clocks differed by less than 2 ms."],["R6","Route summary","Two routed links lie between the taps. There is no intermediate capture for this trial."]],
+ measure:["How many emitted SYN/ACKs are absent at the client in trial 51?","3","Count the server replies and compare the client observation."],
+ cite:["Pin the two direct packet observations that bound the missing replies.",["R1","R2"]],
+ findings:["The web host never received the SYN.","A specific router is proved faulty.","Replies appeared at the server tap and were absent at the client tap."],f:2,
+ next:["Ask the network owner to compare return-path counters between the two taps.","Restart the website solely because the client timed out.","File a certificate failure."],n:0,
+ why:"The first divergence is the returning SYN/ACK. The tap pair and capture health bound the evidence; neither routed link is individually implicated."
+},
+{
+ title:"A misleading improvement",tag:"Repeated measurements",mark:"07",color:"#c1adff",
+ brief:"A graph shows a rise in successful checks after a routing change. Determine whether the comparison used the same population.",
+ teach:"Count successful checks and divide by the number actually attempted. A smaller sample or a different observer can make a dashboard comparison misleading. A change in success rate alone does not identify the cause.",
+ task:"Compare the same desk, endpoint, method and number of attempts before and after. Both sets use one check per minute.",
+ columns:["Observer","Trials","TCP accepts","Timeouts"],icons:["scope","clock","packet","gate"],
+ a:tape("M1","Before / field","Field desk · 15:00–15:09 · .31:443","Field | 10 | 6 | 4","TCP connect to 192.0.2.31:443\nTrial outcomes: OK  OK  —  OK  —  OK  —  OK  OK  —\nOK=accepted; —=timed out"),
+ b:[tape("M2","After / staff","Staff desk · 15:30–15:39 · .31:443","Staff | 10 | 10 | 0","Ten successful staff desk trials."),
+ tape("M3","After / field","Field desk · 15:30–15:39 · .31:443","Field | 10 | 9 | 1","TCP connect to 192.0.2.31:443\nTrial outcomes: OK  OK  OK  OK  OK  —  OK  OK  OK  OK"),
+ tape("M4","After / sample","Field desk · 15:30–15:32 · .31:443","Field | 3 | 3 | 0","Only the first three post-change trials are included.")],use:1,
+ extra:[["M5","Change calendar","15:20 UTC · route preference changed. Traffic volume also fell after 15:25."],["M6","Headline","Dashboard caption: Network fixed. No sample count shown in this tile."]],
+ measure:["By how many percentage points did the observed success rate rise? Enter the number.","30","Calculate 6/10 and 9/10 as percentages, then subtract."],
+ cite:["Which two series provide the actual numerator and denominator on both sides?",["M1","M3"]],
+ findings:["Field desk improved by 30 percentage points in these samples, with one timeout remaining.","The after sample proves zero future timeouts.","The route change alone caused the difference."],f:0,
+ next:["Keep only the best three observations.","Repeat matched samples and check route and load counters before assigning cause.","Discard the remaining timeout."],n:1,
+ why:"The measured success rates were 60% and 90%. Load also changed, so the calendar cannot establish a single cause."
+},
+{
+ title:"The split forecast",tag:"Final investigation",mark:"08",color:"#ffad94",
+ brief:"Some operators see yesterday’s forecast. Others see the current edition. Both service checks say open. Build a defensible handover across DNS, TCP, TLS and application evidence.",
+ teach:"On a dual-stack site an A record supplies an IPv4 address and an AAAA record supplies an IPv6 address. The same name can lead to different serving paths. Compare the same name, certificate check, path and time before assigning the fault.",
+ task:"Pair the reference with the same staff request forced over IPv6. Hold hostname, URL path, observer and observation time fixed.",
+ columns:["TCP / 443","TLS name","HTTP result","Edition"],icons:["packet","cert","server","file"],
+ a:tape("F1","Staff / IPv4","16:00 · maps.ridge.example/forecast · Staff","open | verified | 200 | edition 48","A=192.0.2.44 · TCP/443 open · normal TLS name verification passed\nGET /forecast → HTTP 200 · edition=48 · published 15:55 UTC"),
+ b:[tape("F2","Staff / root","16:00 · maps.ridge.example/ · Staff","open | verified | 200 | homepage","AAAA=2001:db8::44 · HTTP 200 for / only."),
+ tape("F3","Guest / IPv6","16:00 · maps.ridge.example/forecast · Guest","filtered | unavailable | unavailable | unknown","Guest policy blocked the connection. No page retrieved."),
+ tape("F4","Staff / IPv6","16:00 · maps.ridge.example/forecast · Staff","open | verified | 200 | edition 47","AAAA=2001:db8::44 · TCP/443 open · normal TLS name verification passed\nGET /forecast → HTTP 200 · edition=47 · published previous day.")],use:2,
+ extra:[["F5","Publisher record","Current approved edition is 48. IPv6-side cache has no refresh receipt for edition 48. Cache owner: delivery operations."],["F6","Uptime tile","Both IP addresses returned HTTP 200. This tile checks only the status code."]],
+ measure:["Which edition did the IPv6 client receive despite HTTP 200?","47","Read the returned application value on the matched IPv6 path."],
+ cite:["Pin the stale client result and the owner record that defines the expected edition.",["F4","F5"]],
+ findings:["The IPv6 listener is closed.","IPv6 delivered an older edition despite successful TCP, TLS and HTTP checks.","A certificate expired on both paths."],f:1,
+ next:["Escalate the cache refresh gap to delivery operations and compare both returned editions after remediation.","Declare recovery when both ports are open.","Discard the page bodies because both replies were 200."],n:0,
+ why:"The first observed difference is the edition. The missing receipt makes a cache refresh issue plausible. It does not establish the underlying failure mechanism."
+}
+];
+
+
+// These two Nmap XML investigations precede the final dual-stack incident.
+const rollup=(stateCounts)=>'<ports>\n'+stateCounts.map(([s,n])=>'  <extraports state="'+s+'" count="'+n+'"/>').join('\n')+'\n'+[22,80,443].map(n=>'  <port protocol="tcp" portid="'+n+'"><state state="open"/></port>').join('\n')+'\n</ports>';
+const serviceXML=(method,conf,observed)=>'<port protocol="tcp" portid="8443">\n  <state state="open" reason="syn-ack"/>\n  <service name="https-alt" method="'+method+'" conf="'+conf+'"'+(observed?' product="Ridge Console"':'')+'/>\n</port>';
+cases.splice(7,0,{
+ title:"The invisible rows",tag:"Nmap XML aggregation",mark:"08",color:"#f1c18d",
+ brief:"An importer counted three port elements and reported that only three ports were tested. Audit the XML counts before that number enters the weekly inventory.",
+ teach:"Nmap XML can summarise ports with the same state under extraports. Its count contributes to the total even when individual port IDs are absent. Sum the explicit rows and each summary count.",
+ task:"Select the later TCP-only file for the same 12-port set on node .70. Hold observer and target fixed.",
+ columns:["Coverage","Explicit rows","Closed group","Filtered group"],icons:["scope","file","gate","gate"],
+ a:tape("G1","Week one","Staff · .70 · TCP 20–29,80,443","12 TCP | 3 open | 9 | 0",rollup([["closed",9]])),
+ b:[tape("G2","Week two / small","Staff · .70 · TCP 22,80,443","3 TCP | 3 open | 0 | 0",rollup([])),
+ tape("G3","Week two / alternate","Staff · .71 · TCP 20–29,80,443","12 TCP | 3 open | 9 | 0",rollup([["closed",9]])),
+ tape("G4","Week two / complete","Staff · .70 · TCP 20–29,80,443","12 TCP | 3 open | 6 | 3",rollup([["closed",6],["filtered",3]]))],use:2,
+ extra:[["G5","Importer code note","The deployed count uses the number of <port> elements. It never reads extraports counts."],["G6","Report caption","Three services listed as open. No raw aggregate counts are present in the caption."]],
+ measure:["How many tested ports are missing from the importer’s week-two total?","9","Sum the closed and filtered groups in the complete file."],
+ cite:["Which sources prove the later counts and explain the importer’s undercount?",["G4","G5"]],
+ findings:["Three particular ports can be named as newly filtered from their individual rows.","The later file accounts for 12 ports; the importer omitted nine grouped results.","Only three ports were in scope."],f:1,
+ next:["Count explicit rows plus aggregate counts and retain grouped identities as unresolved.","Assign the first three unlisted port IDs to filtered.","Ignore closed results in all inventory counts."],n:0,
+ why:"Three explicit rows plus groups of six and three account for all 12. The aggregate groups do not identify which three specific ports were filtered."
+},{
+ title:"A label with no witness",tag:"Service detection confidence",mark:"09",color:"#a7d8f9",
+ brief:"Two inventory entries both say https-alt. A reviewer wants to know whether that label came from a port table or from a service response.",
+ teach:"An XML service element records method and conf. A table-based label and a probed identification have different evidence behind them. The confidence field is a score; do not treat it as a calibrated probability of a specific product or flaw.",
+ task:"Find the second 8443 observation of .88 from Staff during the same review. Compare the name source with the table-based reference.",
+ columns:["Port state","Service name","Name method","Confidence"],icons:["server","file","chip","cert"],
+ a:tape("I1","Port-name pass","Staff · 17:00 · .88 · TCP 8443","open | https-alt | table | 3",serviceXML("table",3,false)),
+ b:[tape("I2","Probed identification","Staff · 17:00 · .88 · TCP 8443","open | https-alt | probed | 10",serviceXML("probed",10,true)),
+ tape("I3","Other endpoint","Staff · 17:00 · .89 · TCP 8443","open | https-alt | probed | 10",serviceXML("probed",10,true)),
+ tape("I4","Old export","Staff · prior day · .88 · TCP 8443","open | https-alt | table | 3",serviceXML("table",3,false))],use:0,
+ extra:[["I5","Owner ledger","Current asset .88 has service Ridge Console on 8443. The ledger contains no installed release or patch revision."],["I6","Name registry","The local port-name table associates 8443/tcp with https-alt. No host was contacted to populate this lookup."]],
+ measure:["What is the difference between the two recorded conf scores? Enter the number.","7","Read the conf attributes on I1 and the matching I2 element."],
+ cite:["Pin the probed product identification and its independent asset-owner corroboration.",["I2","I5"]],
+ findings:["The identical name proves identical detection methods.","Confidence 10 proves the latest patch is installed.","The probed result supports the product identification; the release remains unknown."],f:2,
+ next:["Record method and conf with the label and request an installed build from the owner.","Convert conf into a patch compliance percentage.","Report a vulnerability from the port name."],n:0,
+ why:"I1 takes a name from a table. I2 adds probed service evidence. The product agrees with I5; no source in this case supplies a release."
+});
+cases[9].mark="10";
